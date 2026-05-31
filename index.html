@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>DAP — Workforce Readiness Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'IBM Plex Sans',system-ui,-apple-system,sans-serif;color:#0e151e;background:#f6f6f3;
+       background-image:radial-gradient(rgba(14,21,30,.04) 1px,transparent 1px);background-size:22px 22px}
+  .mono{font-family:'IBM Plex Mono',monospace;font-feature-settings:"tnum" 1}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6c7480}
+  .kpi{font-family:'IBM Plex Mono',monospace;font-weight:600;letter-spacing:-.01em}
+  .card{background:#fff;border:1px solid #e9e8e2;border-radius:14px;padding:18px}
+  .muted{color:#6c7480}
+  .inp{width:100%;padding:9px 11px;border:1px solid #e9e8e2;border-radius:9px;font-size:14px;font-family:inherit;outline:none;background:#fff}
+  .inp:focus{border-color:#2563eb}
+  .btn{padding:9px 14px;border-radius:9px;font-size:13px;font-weight:600;border:1px solid #e9e8e2;background:#fff;cursor:pointer;font-family:inherit}
+  .btn:hover{background:#fafaf7}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btn-primary{background:#2563eb;color:#fff;border-color:#2563eb}
+  .btn-primary:hover{background:#1e54cc}
+  .btn-danger{color:#9c1f1f;border-color:#f1c2c2;background:#fbe9e9}
+  .btn-sm{padding:5px 9px;font-size:12px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid;white-space:nowrap}
+  .pill .dot{width:6px;height:6px;border-radius:99px;background:currentColor}
+  .pg{color:#0a6b4b;background:#e9f7f1;border-color:#bfe7d8}
+  .pa{color:#8a5800;background:#fdf3e1;border-color:#f3dcae}
+  .pr{color:#9c1f1f;background:#fbe9e9;border-color:#f1c2c2}
+  .pm{color:#475569;background:#f1f1ee;border-color:#e1e1da}
+  .bar{height:8px;border-radius:99px;background:#edece6;overflow:hidden}
+  .bar>span{display:block;height:8px;border-radius:99px;background:#2563eb}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{text-align:left;font-weight:400;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6c7480;padding:0 12px 8px 0}
+  td{padding:9px 12px 9px 0;border-top:1px solid #efeee9;vertical-align:middle}
+  .navbtn{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:9px 12px;border-radius:9px;border:none;background:transparent;color:#9aa1ab;cursor:pointer;font-family:inherit;font-size:14px;font-weight:500}
+  .navbtn.active{background:rgba(37,99,235,.16);color:#fff}
+  .tab{padding:6px 11px;border-radius:8px;border:1px solid #e9e8e2;background:#fff;cursor:pointer;font-size:12px;font-weight:600;font-family:inherit;color:#0e151e}
+  .tab.active{background:#0e151e;color:#fff;border-color:#0e151e}
+  .field{margin-bottom:10px}.field label{font-size:11px;color:#6c7480;display:block;margin-bottom:4px}
+  .code{white-space:pre;font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.55;background:#0e151e;color:#cdd6e2;padding:16px;border-radius:12px;overflow:auto;max-height:440px}
+  a{color:#2563eb}
+  .grid{display:grid;gap:12px}.row{display:flex;align-items:center}
+  @media(max-width:900px){.grid{grid-template-columns:1fr !important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect } = React;
+
+/* ============================================================
+   ▼▼▼  EDIT THESE TWO LINES  ▼▼▼
+   Paste your Supabase Project URL and anon (public) key here.
+   Get them from Supabase -> Settings -> API.
+   (The anon key is safe to be public — it belongs in this file.)
+   ============================================================ */
+const SUPABASE_URL = "https://jzrqvkujgpgevqpglgpe.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp6cnF2a3VqZ3BnZXZxcGdsZ3BlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAxMzA1NTgsImV4cCI6MjA5NTcwNjU1OH0.86OfglJDR8ISeXJAXucXHwd2ZsK7CPyiFpxq67_ZJeI";
+/* ▲▲▲  NOTHING ELSE NEEDS EDITING BELOW  ▲▲▲ */
+
+/* ===== dependency-free SVG charts (no external chart library) ===== */
+function SVGVBars({data,height=230,max=100}){
+  if(!data||!data.length) return <div className="muted" style={{padding:'30px 8px',fontSize:13}}>No data yet.</div>;
+  const n=data.length, W=Math.max(n*70,260), H=height, padL=28, padB=24, top=10;
+  const plotH=H-padB-top, plotW=W-padL-6, slot=plotW/n, bw=Math.min(42, slot*0.55);
+  return (<svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="xMidYMid meet" style={{display:'block'}}>
+    {[0,25,50,75,100].map(g=>{const y=top+plotH*(1-g/max);return (<g key={g}>
+      <line x1={padL} x2={W-6} y1={y} y2={y} stroke="#e9e8e2" strokeDasharray="3 3"/>
+      <text x={padL-6} y={y+3} textAnchor="end" style={{fontSize:9,fontFamily:'IBM Plex Mono,monospace',fill:'#6c7480'}}>{g}</text></g>);})}
+    {data.map((d,i)=>{const v=d.value==null?0:d.value;const h=plotH*(v/max);const x=padL+i*slot+(slot-bw)/2;const y=top+plotH-h;
+      return (<g key={i}>{d.value!=null && <rect x={x} y={y} width={bw} height={Math.max(h,1)} rx="5" fill={d.color||'#2563eb'}/>}
+        <text x={x+bw/2} y={H-7} textAnchor="middle" style={{fontSize:9.5,fontFamily:'IBM Plex Mono,monospace',fill:'#6c7480'}}>{d.label}</text></g>);})}
+  </svg>);
+}
+function SVGDonut({segments,size=150,thickness=22}){
+  const segs=(segments||[]).filter(s=>s.value>0); const total=segs.reduce((s,x)=>s+x.value,0);
+  if(!total) return <div className="muted" style={{padding:'30px 8px',fontSize:13}}>No data yet.</div>;
+  const r=(size-thickness)/2, cx=size/2, cy=size/2, circ=2*Math.PI*r; let off=0;
+  return (<svg viewBox={`0 0 ${size} ${size}`} width={size} height={size}>
+    <circle cx={cx} cy={cy} r={r} fill="none" stroke="#edece6" strokeWidth={thickness}/>
+    {segs.map((s,i)=>{const len=circ*(s.value/total);const el=<circle key={i} cx={cx} cy={cy} r={r} fill="none" stroke={s.color} strokeWidth={thickness} strokeDasharray={`${len} ${circ-len}`} strokeDashoffset={-off} transform={`rotate(-90 ${cx} ${cy})`}/>;off+=len;return el;})}
+    <text x={cx} y={cy+1} textAnchor="middle" className="kpi" style={{fontSize:size*0.2,fill:'#0e151e'}}>{total}</text>
+    <text x={cx} y={cy+size*0.14} textAnchor="middle" className="eyebrow" style={{fontSize:size*0.058,fill:'#6c7480'}}>BATCHES</text></svg>);
+}
+function SVGHBars({data,max=100,rowH=30}){
+  if(!data||!data.length) return <div className="muted" style={{padding:'30px 8px',fontSize:13}}>No data yet.</div>;
+  const H=data.length*rowH+8, W=420, labelW=110, plotW=W-labelW-30;
+  return (<svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="xMidYMid meet" style={{display:'block'}}>
+    {data.map((d,i)=>{const y=i*rowH+6;const v=d.value==null?0:d.value;const w=plotW*(v/max);
+      return (<g key={i}>
+        <text x={labelW-8} y={y+rowH*0.55} textAnchor="end" style={{fontSize:11,fontFamily:'IBM Plex Sans,sans-serif',fill:'#0e151e'}}>{d.label.length>16?d.label.slice(0,15)+'…':d.label}</text>
+        <rect x={labelW} y={y+4} width={plotW} height={12} rx="6" fill="#edece6"/>
+        {d.value!=null && <rect x={labelW} y={y+4} width={Math.max(w,2)} height={12} rx="6" fill={d.color||'#2563eb'}/>}
+        <text x={labelW+plotW+6} y={y+rowH*0.55} style={{fontSize:10,fontFamily:'IBM Plex Mono,monospace',fill:'#6c7480'}}>{d.value==null?'—':d.value}</text></g>);})}
+  </svg>);
+}
+
+/* ===== derived from the config at the very top of this script ===== */
+const CONFIGURED = !SUPABASE_URL.includes("YOUR-PROJECT") && !SUPABASE_ANON_KEY.includes("YOUR-ANON");
+const sb = CONFIGURED ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const BASE = location.origin + location.pathname;
+const portalLink = (role, token) => `${BASE}?portal=${role}&token=${token}`;
+const C = {ink:"#0e151e",accent:"#2563eb",accent2:"#0ea5e9",healthy:"#0f9d6e",watch:"#d98a04",critical:"#e23d3d",grid:"#e9e8e2",muted:"#6c7480",track:"#edece6"};
+const tip = {borderRadius:10,border:`1px solid ${C.grid}`,fontFamily:"IBM Plex Mono,monospace",fontSize:12};
+const ax = {fontSize:11,fontFamily:"IBM Plex Mono,monospace",fill:C.muted};
+
+const SCHEMA_SQL = `-- DAP schema (v2) — re-run safely in Supabase: SQL Editor -> New query -> paste -> Run.
+-- Adds the access_links table + Executive/Manager portal functions + expanded trainer writes.
+create extension if not exists pgcrypto;
+
+create table if not exists batches (id uuid primary key default gen_random_uuid(), code text not null, track text, start_date date, created_at timestamptz default now());
+create table if not exists trainees (id uuid primary key default gen_random_uuid(), full_name text not null, email text, college text, degree text,
+  batch_id uuid references batches(id) on delete set null, join_date date, resume_url text, access_token uuid not null default gen_random_uuid(), created_at timestamptz default now());
+create table if not exists trainers (id uuid primary key default gen_random_uuid(), full_name text not null, email text,
+  batch_id uuid references batches(id) on delete set null, access_token uuid not null default gen_random_uuid(), created_at timestamptz default now());
+create table if not exists access_links (id uuid primary key default gen_random_uuid(), role text not null, label text,
+  batch_id uuid references batches(id) on delete set null, token uuid not null default gen_random_uuid(), created_at timestamptz default now());
+create table if not exists attendance (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, on_date date not null, status text not null, mode text, created_at timestamptz default now());
+create table if not exists assessments (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, title text, type text, score numeric, max_score numeric default 100, taken_on date, created_at timestamptz default now());
+create table if not exists kpi_values (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, name text not null, value numeric, recorded_on date default current_date, created_at timestamptz default now());
+create table if not exists feedback (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, author text, body text not null, visible_to_trainee boolean default true, created_at timestamptz default now());
+create table if not exists readiness_ratings (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, rating numeric, note text, created_at timestamptz default now());
+create table if not exists ojt_records (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, week_of date, live_tasks int default 0, performance_rating numeric, review_note text, created_at timestamptz default now());
+create table if not exists certifications (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, name text not null, status text default 'not_started', completed_on date, expires_on date, created_at timestamptz default now());
+create table if not exists billability (trainee_id uuid primary key references trainees(id) on delete cascade, go_live_date date, billable_date date, client_allocation text, readiness_status text);
+create table if not exists assignments (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, title text not null, link text, status text default 'submitted', created_at timestamptz default now());
+create table if not exists daily_logs (id uuid primary key default gen_random_uuid(), trainee_id uuid references trainees(id) on delete cascade, log_date date default current_date, activity text not null, created_at timestamptz default now());
+
+do $do$
+declare t text;
+begin
+  foreach t in array array['batches','trainees','trainers','access_links','attendance','assessments','kpi_values','feedback','readiness_ratings','ojt_records','certifications','billability','assignments','daily_logs']
+  loop
+    execute format('alter table %I enable row level security;', t);
+    execute format('drop policy if exists admin_all on %I;', t);
+    execute format('create policy admin_all on %I for all to authenticated using (true) with check (true);', t);
+  end loop;
+end $do$;
+
+create or replace function trainee_portal(p_token uuid) returns json language sql security definer set search_path=public as $func$
+  select json_build_object(
+    'trainee',(select row_to_json(x) from (select id,full_name,email,college,batch_id from trainees where access_token=p_token) x),
+    'attendance',(select coalesce(json_agg(a order by on_date desc),'[]') from attendance a where a.trainee_id=(select id from trainees where access_token=p_token)),
+    'assessments',(select coalesce(json_agg(s order by taken_on desc nulls last),'[]') from assessments s where s.trainee_id=(select id from trainees where access_token=p_token)),
+    'feedback',(select coalesce(json_agg(f order by created_at desc),'[]') from feedback f where f.trainee_id=(select id from trainees where access_token=p_token) and f.visible_to_trainee),
+    'certifications',(select coalesce(json_agg(c),'[]') from certifications c where c.trainee_id=(select id from trainees where access_token=p_token)),
+    'assignments',(select coalesce(json_agg(g order by created_at desc),'[]') from assignments g where g.trainee_id=(select id from trainees where access_token=p_token)),
+    'logs',(select coalesce(json_agg(l order by log_date desc),'[]') from daily_logs l where l.trainee_id=(select id from trainees where access_token=p_token)),
+    'ratings',(select coalesce(json_agg(r order by created_at desc),'[]') from readiness_ratings r where r.trainee_id=(select id from trainees where access_token=p_token)));
+$func$;
+create or replace function trainee_submit_log(p_token uuid, p_activity text) returns void language plpgsql security definer set search_path=public as $func$
+declare tid uuid; begin select id into tid from trainees where access_token=p_token; if tid is null then raise exception 'invalid token'; end if;
+  insert into daily_logs(trainee_id,activity) values (tid,p_activity); end; $func$;
+create or replace function trainee_submit_assignment(p_token uuid, p_title text, p_link text) returns void language plpgsql security definer set search_path=public as $func$
+declare tid uuid; begin select id into tid from trainees where access_token=p_token; if tid is null then raise exception 'invalid token'; end if;
+  insert into assignments(trainee_id,title,link) values (tid,p_title,p_link); end; $func$;
+
+create or replace function trainer_portal(p_token uuid) returns json language sql security definer set search_path=public as $func$
+  select json_build_object(
+    'trainer',(select row_to_json(x) from (select id,full_name,email,batch_id from trainers where access_token=p_token) x),
+    'trainees',(select coalesce(json_agg(y),'[]') from (
+      select tr.id,tr.full_name,tr.college,
+        (select round(avg(score/nullif(max_score,0)*100)) from assessments a where a.trainee_id=tr.id) as avg_score,
+        (select round(count(*) filter (where status='Present')*100.0/nullif(count(*),0)) from attendance at where at.trainee_id=tr.id) as attendance_pct,
+        (select rating from readiness_ratings r where r.trainee_id=tr.id order by created_at desc limit 1) as latest_rating
+      from trainees tr where tr.batch_id=(select batch_id from trainers where access_token=p_token) order by tr.full_name) y));
+$func$;
+create or replace function trainer_record(p_token uuid, p_trainee_id uuid, p_kind text, p_payload json) returns void language plpgsql security definer set search_path=public as $func$
+declare b uuid; begin
+  select batch_id into b from trainers where access_token=p_token; if b is null then raise exception 'invalid token'; end if;
+  if not exists (select 1 from trainees where id=p_trainee_id and batch_id=b) then raise exception 'trainee not in your batch'; end if;
+  if p_kind='attendance' then insert into attendance(trainee_id,on_date,status,mode) values (p_trainee_id,coalesce((p_payload->>'on_date')::date,current_date),p_payload->>'status',p_payload->>'mode');
+  elsif p_kind='assessment' then insert into assessments(trainee_id,title,type,score,max_score,taken_on) values (p_trainee_id,p_payload->>'title',p_payload->>'type',(p_payload->>'score')::numeric,coalesce((p_payload->>'max_score')::numeric,100),coalesce((p_payload->>'taken_on')::date,current_date));
+  elsif p_kind='feedback' then insert into feedback(trainee_id,author,body,visible_to_trainee) values (p_trainee_id,'Trainer',p_payload->>'body',true);
+  elsif p_kind='readiness' then insert into readiness_ratings(trainee_id,rating,note) values (p_trainee_id,(p_payload->>'rating')::numeric,p_payload->>'note');
+  elsif p_kind='kpi' then insert into kpi_values(trainee_id,name,value) values (p_trainee_id,p_payload->>'name',(p_payload->>'value')::numeric);
+  elsif p_kind='ojt' then insert into ojt_records(trainee_id,week_of,live_tasks,performance_rating,review_note) values (p_trainee_id,coalesce((p_payload->>'week_of')::date,current_date),coalesce((p_payload->>'live_tasks')::int,0),(p_payload->>'performance_rating')::numeric,p_payload->>'review_note');
+  else raise exception 'unknown kind'; end if;
+end; $func$;
+
+-- Executive (org-wide, read-only) and Manager (batch-scoped, read-only) dashboards
+create or replace function executive_dashboard(p_token uuid) returns json language plpgsql security definer set search_path=public as $func$
+begin
+  if not exists(select 1 from access_links where token=p_token and role='executive') then raise exception 'invalid token'; end if;
+  return json_build_object(
+    'batches',(select coalesce(json_agg(b),'[]') from (select id,code,track from batches order by code) b),
+    'trainees',(select coalesce(json_agg(y),'[]') from (
+      select tr.id,tr.full_name,tr.college,tr.batch_id,
+        (select round(avg(score/nullif(max_score,0)*100)) from assessments a where a.trainee_id=tr.id) as avg_score,
+        (select round(count(*) filter (where status='Present')*100.0/nullif(count(*),0)) from attendance at where at.trainee_id=tr.id) as attendance_pct,
+        (select rating from readiness_ratings r where r.trainee_id=tr.id order by created_at desc limit 1) as latest_rating,
+        (select billable_date is not null from billability bl where bl.trainee_id=tr.id) as billable
+      from trainees tr order by tr.full_name) y));
+end; $func$;
+create or replace function manager_dashboard(p_token uuid) returns json language plpgsql security definer set search_path=public as $func$
+declare lk record; begin
+  select * into lk from access_links where token=p_token and role='manager'; if lk is null then raise exception 'invalid token'; end if;
+  return json_build_object(
+    'scope',(select code from batches where id=lk.batch_id),
+    'batches',(select coalesce(json_agg(b),'[]') from (select id,code,track from batches where (lk.batch_id is null or id=lk.batch_id) order by code) b),
+    'trainees',(select coalesce(json_agg(y),'[]') from (
+      select tr.id,tr.full_name,tr.college,tr.batch_id,
+        (select round(avg(score/nullif(max_score,0)*100)) from assessments a where a.trainee_id=tr.id) as avg_score,
+        (select round(count(*) filter (where status='Present')*100.0/nullif(count(*),0)) from attendance at where at.trainee_id=tr.id) as attendance_pct,
+        (select rating from readiness_ratings r where r.trainee_id=tr.id order by created_at desc limit 1) as latest_rating,
+        (select billable_date is not null from billability bl where bl.trainee_id=tr.id) as billable
+      from trainees tr where (lk.batch_id is null or tr.batch_id=lk.batch_id) order by tr.full_name) y));
+end; $func$;
+
+grant execute on function trainee_portal(uuid), trainer_portal(uuid), executive_dashboard(uuid), manager_dashboard(uuid),
+  trainee_submit_log(uuid,text), trainee_submit_assignment(uuid,text,text), trainer_record(uuid,uuid,text,json) to anon, authenticated;`;
+
+/* ===== helpers ===== */
+const num = v => (v==null||v===''||isNaN(Number(v)))?null:Number(v);
+const pct = n => n==null?null:Math.max(0,Math.min(100,Math.round(n)));
+function avgScorePct(rows){const v=(rows||[]).filter(r=>r.score!=null&&r.max_score);if(!v.length)return null;return v.reduce((s,r)=>s+(r.score/r.max_score*100),0)/v.length;}
+function attendancePct(rows){if(!rows||!rows.length)return null;return rows.filter(r=>r.status==='Present').length*100/rows.length;}
+function readinessFromParts(score,att,rating){const p=[];if(score!=null)p.push([0.5,score]);if(att!=null)p.push([0.3,att]);if(rating!=null)p.push([0.2,rating]);if(!p.length)return null;const w=p.reduce((s,[x])=>s+x,0);return Math.round(p.reduce((s,[x,y])=>s+x*y,0)/w);}
+const band = v => v==null?{t:'No data',c:'pm'}:v>=80?{t:'Strong',c:'pg'}:v>=65?{t:'On track',c:'pm'}:{t:'Needs support',c:'pa'};
+const batchHealth = a => a==null?'Watchlist':a>=78?'Healthy':a>=62?'Watchlist':'Critical';
+const pillClass = {Healthy:'pg',Watchlist:'pa',Critical:'pr',Low:'pg',Medium:'pa',High:'pr'};
+function Pill({status}){return <span className={"pill "+(pillClass[status]||'pm')}><span className="dot"/>{status}</span>;}
+function CopyBtn({text,label}){const[d,setD]=useState(false);return <button className="btn btn-sm" onClick={()=>{navigator.clipboard.writeText(text);setD(true);setTimeout(()=>setD(false),1300);}}>{d?'Copied!':(label||'Copy')}</button>;}
+function Field({label,children}){return <div className="field"><label>{label}</label>{children}</div>;}
+function Splash({text}){return <div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center'}} className="muted">{text}</div>;}
+function Ring({value,size=120}){const r=(size/2)-9,c=2*Math.PI*r,v=value==null?0:value;
+  const col=value==null?'#c9cdd4':value>=80?C.healthy:value>=65?C.accent:C.watch;
+  return (<svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+    <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="#edece6" strokeWidth="10"/>
+    <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={col} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c*(1-v/100)} transform={`rotate(-90 ${size/2} ${size/2})`}/>
+    <text x="50%" y="48%" textAnchor="middle" className="kpi" style={{fontSize:size*0.24,fill:C.ink}}>{value==null?'—':value}</text>
+    <text x="50%" y="64%" textAnchor="middle" className="eyebrow" style={{fontSize:size*0.075,fill:C.muted}}>READINESS</text></svg>);}
+function Bar2({value,color}){return <div className="bar"><span style={{width:(value||0)+'%',background:color||C.accent}}/></div>;}
+
+/* ===== org-wide computation + dashboard (shared by Admin + Executive) ===== */
+function buildOrg(data){
+  const trainees=(data.trainees||[]).map(t=>({...t,readiness:readinessFromParts(num(t.avg_score),num(t.attendance_pct),t.latest_rating!=null?Number(t.latest_rating):null)}));
+  const batches=(data.batches||[]).map(b=>{const ts=trainees.filter(t=>t.batch_id===b.id);const rs=ts.map(t=>t.readiness).filter(x=>x!=null);
+    const avgR=rs.length?Math.round(rs.reduce((s,x)=>s+x,0)/rs.length):null;
+    return {...b,count:ts.length,avgR,billable:ts.filter(t=>t.billable).length,health:batchHealth(avgR)};});
+  const withR=trainees.filter(t=>t.readiness!=null);
+  const health=[{name:'Healthy',value:batches.filter(b=>b.health==='Healthy').length,color:C.healthy},
+    {name:'Watchlist',value:batches.filter(b=>b.health==='Watchlist').length,color:C.watch},
+    {name:'Critical',value:batches.filter(b=>b.health==='Critical').length,color:C.critical}];
+  return {trainees,batches,billableTotal:trainees.filter(t=>t.billable).length,
+    avgReadiness:withR.length?Math.round(withR.reduce((s,t)=>s+t.readiness,0)/withR.length):null,
+    atRisk:trainees.filter(t=>t.readiness!=null&&t.readiness<65).length,health};
+}
+function Stat({label,value,foot,tone}){const col=tone==='good'?C.healthy:tone==='warn'?C.watch:C.ink;
+  return (<div className="card" style={{padding:14}}><div className="eyebrow">{label}</div>
+    <div className="kpi" style={{fontSize:26,marginTop:6,color:col}}>{value}</div>{foot&&<div className="muted" style={{fontSize:12,marginTop:2}}>{foot}</div>}</div>);}
+function OrgDashboard({data}){const o=buildOrg(data);
+  return (<div className="grid">
+    <div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))'}}>
+      <Stat label="Batches" value={o.batches.length}/><Stat label="Trainees" value={o.trainees.length}/>
+      <Stat label="Billable" value={o.billableTotal} tone="good"/><Stat label="Avg readiness" value={o.avgReadiness==null?'—':o.avgReadiness}/>
+      <Stat label="Needs support" value={o.atRisk} tone="warn" foot="readiness < 65"/></div>
+    <div className="grid" style={{gridTemplateColumns:'2fr 1fr'}}>
+      <div className="card"><div className="eyebrow">Readiness by batch</div>
+        <div style={{marginTop:10}}><SVGVBars data={o.batches.map(b=>({label:b.code,value:b.avgR,color:b.health==='Critical'?C.critical:b.health==='Watchlist'?C.watch:C.accent}))}/></div></div>
+      <div className="card"><div className="eyebrow">Batch health</div>
+        <div className="row" style={{justifyContent:'center',marginTop:8}}><SVGDonut segments={o.health}/></div>
+        <div style={{marginTop:8}}>{o.health.map(h=><div key={h.name} className="row" style={{justifyContent:'space-between',fontSize:12,padding:'2px 0'}}><span className="row" style={{gap:6}}><span style={{width:8,height:8,borderRadius:99,background:h.color}}/>{h.name}</span><span className="mono">{h.value}</span></div>)}</div></div></div>
+    <div className="card"><div className="eyebrow">Cohort governance</div>
+      <table style={{marginTop:10}}><thead><tr><th>Batch</th><th>Track</th><th>Trainees</th><th>Avg readiness</th><th>Billable</th><th>Health</th></tr></thead>
+      <tbody>{o.batches.map(b=>(<tr key={b.id}><td className="mono">{b.code}</td><td className="muted">{b.track||'—'}</td><td className="mono">{b.count}</td><td className="mono">{b.avgR==null?'—':b.avgR}</td><td className="mono">{b.billable}</td><td><Pill status={b.health}/></td></tr>))}
+      {!o.batches.length&&<tr><td colSpan="6" className="muted">No batches yet — add batches and trainees, then record data.</td></tr>}</tbody></table></div>
+    <p className="muted" style={{fontSize:12}}>Readiness = 50% assessments · 30% attendance · 20% latest readiness rating, computed live from your data.</p>
+  </div>);}
+
+function ManagerDashboard({data}){const trainees=(data.trainees||[]).map(t=>({...t,readiness:readinessFromParts(num(t.avg_score),num(t.attendance_pct),t.latest_rating!=null?Number(t.latest_rating):null)}));
+  return (<div className="grid">
+    <div className="grid" style={{gridTemplateColumns:'1fr 1fr'}}>
+      <div className="card"><div className="eyebrow">Team readiness</div>
+        <div style={{marginTop:10}}><SVGHBars data={trainees.map(t=>({label:t.full_name,value:t.readiness,color:t.readiness>=80?C.healthy:t.readiness>=65?C.accent:C.watch}))}/></div></div>
+      <div className="card"><div className="eyebrow">Billability</div><div style={{marginTop:8}}>
+        {trainees.map(t=><div key={t.id} className="row" style={{justifyContent:'space-between',padding:'7px 0',borderTop:'1px solid #efeee9',fontSize:13}}><span>{t.full_name}</span>{t.billable?<span className="pill pg"><span className="dot"/>Billable</span>:<span className="muted mono">in progress</span>}</div>)}
+        {!trainees.length&&<p className="muted" style={{fontSize:13}}>No trainees in scope.</p>}</div></div></div>
+    <div className="card"><div className="eyebrow">Team detail</div>
+      <table style={{marginTop:10}}><thead><tr><th>Trainee</th><th>College</th><th>Attendance</th><th>Avg score</th><th>Readiness</th><th>Status</th></tr></thead>
+      <tbody>{trainees.map(t=>{const bd=band(t.readiness);return(<tr key={t.id}><td style={{fontWeight:500}}>{t.full_name}</td><td className="muted">{t.college||'—'}</td><td className="mono">{t.attendance_pct==null?'—':t.attendance_pct+'%'}</td><td className="mono">{t.avg_score==null?'—':t.avg_score}</td><td className="mono">{t.readiness==null?'—':t.readiness}</td><td><span className={"pill "+bd.c}><span className="dot"/>{bd.t}</span></td></tr>);})}
+      {!trainees.length&&<tr><td colSpan="6" className="muted">No trainees in scope.</td></tr>}</tbody></table></div>
+  </div>);}
+
+/* ===== TRAINER workspace (read + WRITE) ===== */
+function TrainerWorkspace({token,info,reload}){
+  const trainees=(info.trainees||[]).map(t=>({...t,readiness:readinessFromParts(num(t.avg_score),num(t.attendance_pct),t.latest_rating!=null?Number(t.latest_rating):null)}));
+  const [sel,setSel]=useState(trainees[0]||null),[kind,setKind]=useState('attendance'),[p,setP]=useState({}),[msg,setMsg]=useState('');
+  const set=(k,v)=>setP(s=>({...s,[k]:v}));
+  async function record(){ if(!sel){setMsg('Pick a trainee');return;} let pl={};
+    if(kind==='attendance')pl={status:p.status||'Present',mode:p.mode||'WFO'};
+    else if(kind==='assessment')pl={title:p.title||'Assessment',type:p.type||'process_assessment',score:p.score,max_score:p.max_score||100};
+    else if(kind==='feedback')pl={body:p.body};
+    else if(kind==='readiness')pl={rating:p.rating,note:p.note};
+    else if(kind==='kpi')pl={name:p.name||'Quality',value:p.value};
+    else if(kind==='ojt')pl={week_of:p.week_of,live_tasks:p.live_tasks,performance_rating:p.performance_rating,review_note:p.review_note};
+    const {error}=await sb.rpc('trainer_record',{p_token:token,p_trainee_id:sel.id,p_kind:kind,p_payload:pl});
+    if(error)setMsg(error.message); else{setMsg('Recorded ✓');setP({});reload&&reload();} setTimeout(()=>setMsg(''),1800);
+  }
+  const KINDS=['attendance','assessment','feedback','readiness','kpi','ojt'];
+  return (<div className="grid" style={{gridTemplateColumns:'1.4fr 1fr'}}>
+    <div className="card"><div className="eyebrow">My trainees</div>
+      <table style={{marginTop:10}}><thead><tr><th>Name</th><th>Attendance</th><th>Avg score</th><th>Readiness</th></tr></thead>
+      <tbody>{trainees.map(t=><tr key={t.id} onClick={()=>setSel(t)} style={{cursor:'pointer',background:sel&&sel.id===t.id?'#f4f7ff':'transparent'}}>
+        <td style={{fontWeight:500}}>{t.full_name}<div className="muted" style={{fontSize:11}}>{t.college||''}</div></td>
+        <td className="mono">{t.attendance_pct==null?'—':t.attendance_pct+'%'}</td><td className="mono">{t.avg_score==null?'—':t.avg_score}</td>
+        <td><span className="mono">{t.readiness==null?'—':t.readiness}</span></td></tr>)}
+      {!trainees.length&&<tr><td colSpan="4" className="muted">No trainees in your batch yet.</td></tr>}</tbody></table></div>
+    <div className="card"><div className="eyebrow">Record an entry</div>
+      <Field label="Trainee"><select className="inp" value={sel?sel.id:''} onChange={e=>setSel(trainees.find(t=>t.id===e.target.value))}><option value="">— choose —</option>{trainees.map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select></Field>
+      <div className="row" style={{flexWrap:'wrap',gap:6,margin:'4px 0 10px'}}>{KINDS.map(x=><button key={x} className={"tab"+(kind===x?' active':'')} onClick={()=>setKind(x)}>{x}</button>)}</div>
+      {kind==='attendance'&&<><Field label="Status"><select className="inp" value={p.status||''} onChange={e=>set('status',e.target.value)}>{['Present','Absent','Late','Leave'].map(o=><option key={o}>{o}</option>)}</select></Field><Field label="Mode"><select className="inp" value={p.mode||''} onChange={e=>set('mode',e.target.value)}>{['WFO','WFH'].map(o=><option key={o}>{o}</option>)}</select></Field></>}
+      {kind==='assessment'&&<><Field label="Title"><input className="inp" value={p.title||''} onChange={e=>set('title',e.target.value)}/></Field><Field label="Score"><input className="inp" type="number" value={p.score||''} onChange={e=>set('score',Number(e.target.value))}/></Field><Field label="Max score"><input className="inp" type="number" placeholder="100" value={p.max_score||''} onChange={e=>set('max_score',Number(e.target.value))}/></Field></>}
+      {kind==='feedback'&&<Field label="Feedback (visible to trainee)"><textarea className="inp" rows="3" value={p.body||''} onChange={e=>set('body',e.target.value)}/></Field>}
+      {kind==='readiness'&&<><Field label="Readiness rating (0–100)"><input className="inp" type="number" value={p.rating||''} onChange={e=>set('rating',Number(e.target.value))}/></Field><Field label="Note"><input className="inp" value={p.note||''} onChange={e=>set('note',e.target.value)}/></Field></>}
+      {kind==='kpi'&&<><Field label="KPI"><select className="inp" value={p.name||''} onChange={e=>set('name',e.target.value)}>{['Quality','Accuracy','TAT','AHT','Productivity','SLA Adherence'].map(o=><option key={o}>{o}</option>)}</select></Field><Field label="Value"><input className="inp" type="number" value={p.value||''} onChange={e=>set('value',Number(e.target.value))}/></Field></>}
+      {kind==='ojt'&&<><Field label="Week of"><input className="inp" type="date" value={p.week_of||''} onChange={e=>set('week_of',e.target.value)}/></Field><Field label="Live tasks"><input className="inp" type="number" value={p.live_tasks||''} onChange={e=>set('live_tasks',Number(e.target.value))}/></Field><Field label="Performance (0–100)"><input className="inp" type="number" value={p.performance_rating||''} onChange={e=>set('performance_rating',Number(e.target.value))}/></Field><Field label="Review note"><textarea className="inp" rows="2" value={p.review_note||''} onChange={e=>set('review_note',e.target.value)}/></Field></>}
+      <button className="btn btn-primary" onClick={record}>Record {kind}</button>
+      {msg && <span className="muted" style={{marginLeft:10,fontSize:12}}>{msg}</span>}
+    </div></div>);}
+
+/* ===== TRAINEE portal (read + WRITE) ===== */
+function TraineePortalView({token,d,reload}){
+  const readiness=readinessFromParts(pct(avgScorePct(d.assessments)),pct(attendancePct(d.attendance)),(d.ratings&&d.ratings[0])?Number(d.ratings[0].rating):null);
+  const sc=pct(avgScorePct(d.assessments)),att=pct(attendancePct(d.attendance));
+  const factors=[['Assessments',sc],['Attendance',att],['Readiness rating',(d.ratings&&d.ratings[0])?Math.round(Number(d.ratings[0].rating)):null]];
+  const [act,setAct]=useState(''),[an,setAn]=useState(''),[al,setAl]=useState('');
+  async function log(){ if(!act)return; await sb.rpc('trainee_submit_log',{p_token:token,p_activity:act}); setAct('');reload&&reload(); }
+  async function assign(){ if(!an)return; await sb.rpc('trainee_submit_assignment',{p_token:token,p_title:an,p_link:al||null}); setAn('');setAl('');reload&&reload(); }
+  return (<div className="grid">
+    <div className="grid" style={{gridTemplateColumns:'260px 1fr'}}>
+      <div className="card" style={{display:'flex',flexDirection:'column',alignItems:'center'}}><Ring value={readiness}/><p className="muted" style={{fontSize:12,textAlign:'center',marginTop:8}}>Consistent attendance and strong assessments lift this.</p></div>
+      <div className="card"><div className="eyebrow">What drives your readiness</div><div style={{marginTop:12}}>
+        {factors.map(([f,v])=><div key={f} style={{marginBottom:12}}><div className="row" style={{justifyContent:'space-between',fontSize:13,marginBottom:4}}><span>{f}</span><span className="mono muted">{v==null?'—':v}</span></div><Bar2 value={v} color={v>=85?C.healthy:v>=70?C.accent:C.watch}/></div>)}</div></div></div>
+    <div className="grid" style={{gridTemplateColumns:'1fr 1fr'}}>
+      <div className="card"><div className="eyebrow">My assessments</div><table style={{marginTop:10}}><tbody>
+        {(d.assessments||[]).map(a=><tr key={a.id}><td>{a.title||a.type||'Assessment'}</td><td className="mono" style={{textAlign:'right'}}>{a.score==null?'—':Math.round(a.score/(a.max_score||100)*100)}</td></tr>)}
+        {!(d.assessments||[]).length&&<tr><td className="muted">None yet.</td></tr>}</tbody></table></div>
+      <div className="card"><div className="eyebrow">My certifications</div><div style={{marginTop:10}}>
+        {(d.certifications||[]).map(c=><div key={c.id} className="row" style={{justifyContent:'space-between',padding:'7px 0',borderTop:'1px solid #efeee9'}}><span style={{fontSize:13}}>{c.name}</span><span className={"pill "+(c.status==='completed'?'pg':c.status==='in_progress'?'pa':'pm')}><span className="dot"/>{c.status}</span></div>)}
+        {!(d.certifications||[]).length&&<p className="muted" style={{fontSize:13}}>None yet.</p>}</div></div></div>
+    <div className="card"><div className="eyebrow">Feedback from your trainer</div><div style={{marginTop:10}}>
+      {(d.feedback||[]).map(f=><div key={f.id} style={{background:'#f8f8f5',border:'1px solid #efeee9',borderRadius:10,padding:'9px 11px',marginBottom:8,fontSize:14}}>{f.body}</div>)}
+      {!(d.feedback||[]).length&&<p className="muted" style={{fontSize:13}}>No feedback shared yet.</p>}</div></div>
+    <div className="grid" style={{gridTemplateColumns:'1fr 1fr'}}>
+      <div className="card"><div className="eyebrow">Submit daily activity log</div><div style={{marginTop:10}}>
+        <textarea className="inp" rows="2" value={act} onChange={e=>setAct(e.target.value)} placeholder="What did you work on today?"/><button className="btn btn-primary" style={{marginTop:8}} onClick={log}>Submit log</button></div>
+        <table style={{marginTop:10}}><tbody>{(d.logs||[]).slice(0,5).map(l=><tr key={l.id}><td className="mono" style={{fontSize:12}}>{l.log_date}</td><td style={{fontSize:13}}>{l.activity}</td></tr>)}</tbody></table></div>
+      <div className="card"><div className="eyebrow">Submit assignment</div><div style={{marginTop:10}}>
+        <Field label="Title"><input className="inp" value={an} onChange={e=>setAn(e.target.value)}/></Field>
+        <Field label="Link (optional)"><input className="inp" value={al} onChange={e=>setAl(e.target.value)} placeholder="https://…"/></Field>
+        <button className="btn btn-primary" onClick={assign}>Submit assignment</button></div>
+        <table style={{marginTop:10}}><tbody>{(d.assignments||[]).slice(0,5).map(a=><tr key={a.id}><td style={{fontSize:13}}>{a.title}</td><td style={{textAlign:'right'}}>{a.link?<a href={a.link} target="_blank">open</a>:'—'}</td></tr>)}</tbody></table></div></div>
+    <p className="muted" style={{fontSize:11,textAlign:'center'}}>Risk and ranking labels aren’t shown here by design — your view focuses on your own growth.</p>
+  </div>);}
+
+/* ===== ADMIN: CRUD (batches / people / data entry) ===== */
+const ENTRY = {
+  attendance:{label:'Attendance',table:'attendance',cols:['on_date','status','mode'],fields:[{k:'on_date',t:'date',label:'Date'},{k:'status',t:'select',label:'Status',opts:['Present','Absent','Late','Leave']},{k:'mode',t:'select',label:'Mode',opts:['WFO','WFH']}]},
+  assessment:{label:'Assessment',table:'assessments',cols:['title','type','score','max_score','taken_on'],fields:[{k:'title',label:'Title'},{k:'type',t:'select',label:'Type',opts:['pre','post','knowledge_check','quiz','viva','process_assessment']},{k:'score',t:'number',label:'Score'},{k:'max_score',t:'number',label:'Max score',def:100},{k:'taken_on',t:'date',label:'Date'}]},
+  kpi:{label:'KPI',table:'kpi_values',cols:['name','value','recorded_on'],fields:[{k:'name',t:'select',label:'KPI',opts:['Quality','Accuracy','TAT','AHT','Productivity','SLA Adherence']},{k:'value',t:'number',label:'Value'},{k:'recorded_on',t:'date',label:'Date'}]},
+  feedback:{label:'Feedback',table:'feedback',cols:['author','body'],fields:[{k:'author',label:'Author'},{k:'body',t:'textarea',label:'Feedback'},{k:'visible_to_trainee',t:'check',label:'Visible to trainee',def:true}]},
+  readiness:{label:'Readiness',table:'readiness_ratings',cols:['rating','note'],fields:[{k:'rating',t:'number',label:'Readiness rating (0–100)'},{k:'note',label:'Note'}]},
+  ojt:{label:'OJT',table:'ojt_records',cols:['week_of','live_tasks','performance_rating'],fields:[{k:'week_of',t:'date',label:'Week of'},{k:'live_tasks',t:'number',label:'Live tasks'},{k:'performance_rating',t:'number',label:'Performance (0–100)'},{k:'review_note',t:'textarea',label:'Review note'}]},
+  certification:{label:'Certification',table:'certifications',cols:['name','status','completed_on','expires_on'],fields:[{k:'name',label:'Certification name'},{k:'status',t:'select',label:'Status',opts:['not_started','in_progress','completed','expired']},{k:'completed_on',t:'date',label:'Completed on'},{k:'expires_on',t:'date',label:'Expires on'}]},
+};
+function EntryForm({cfg,traineeId,onSaved}){const init={};cfg.fields.forEach(f=>init[f.k]=f.t==='check'?(f.def??false):(f.def??''));
+  const [v,setV]=useState(init),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');const set=(k,val)=>setV(s=>({...s,[k]:val}));
+  async function save(){setBusy(true);setMsg('');const row={trainee_id:traineeId};
+    cfg.fields.forEach(f=>{let val=v[f.k];if(f.t==='number')val=val===''?null:Number(val);else if(f.t==='check')val=!!val;else if(val==='')val=null;row[f.k]=val;});
+    const {error}=await sb.from(cfg.table).insert(row);setBusy(false);if(error)setMsg(error.message);else{setMsg('Saved.');setV(init);onSaved&&onSaved();}}
+  return (<div>{cfg.fields.map(f=>(<Field key={f.k} label={f.label||f.k}>
+    {f.t==='select'?<select className="inp" value={v[f.k]} onChange={e=>set(f.k,e.target.value)}><option value="">—</option>{f.opts.map(o=><option key={o} value={o}>{o}</option>)}</select>
+    :f.t==='textarea'?<textarea className="inp" rows="2" value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>
+    :f.t==='check'?<label style={{fontSize:13}}><input type="checkbox" checked={!!v[f.k]} onChange={e=>set(f.k,e.target.checked)}/> Yes</label>
+    :<input className="inp" type={f.t==='number'?'number':f.t==='date'?'date':'text'} value={v[f.k]} onChange={e=>set(f.k,e.target.value)}/>}</Field>))}
+    <button className="btn btn-primary" disabled={busy||!traineeId} onClick={save}>{busy?'Saving…':'Add '+cfg.label}</button>{msg&&<span className="muted" style={{marginLeft:10,fontSize:12}}>{msg}</span>}</div>);}
+function RecentEntries({cfg,traineeId,reloadKey}){const [rows,setRows]=useState([]);
+  useEffect(()=>{if(!traineeId){setRows([]);return;}sb.from(cfg.table).select('*').eq('trainee_id',traineeId).order('created_at',{ascending:false}).limit(15).then(({data})=>setRows(data||[]));},[traineeId,reloadKey]);
+  async function del(id){await sb.from(cfg.table).delete().eq('id',id);setRows(rows.filter(r=>r.id!==id));}
+  if(!rows.length)return <p className="muted" style={{fontSize:13,marginTop:10}}>No entries yet.</p>;
+  return (<table style={{marginTop:10}}><tbody>{rows.map(r=>(<tr key={r.id}><td className="mono" style={{fontSize:12.5}}>{cfg.cols.map(c=>String(r[c]??'—')).join('  ·  ')}</td><td style={{textAlign:'right'}}><button className="btn btn-sm btn-danger" onClick={()=>del(r.id)}>Delete</button></td></tr>))}</tbody></table>);}
+
+function Batches(){const [rows,setRows]=useState([]),[edit,setEdit]=useState(null),[f,setF]=useState({code:'',track:'',start_date:''});
+  const load=()=>sb.from('batches').select('*').order('created_at',{ascending:false}).then(({data})=>setRows(data||[]));useEffect(()=>{load();},[]);
+  async function save(){if(!f.code)return;const p={code:f.code,track:f.track||null,start_date:f.start_date||null};if(edit)await sb.from('batches').update(p).eq('id',edit);else await sb.from('batches').insert(p);setF({code:'',track:'',start_date:''});setEdit(null);load();}
+  async function del(id){if(!confirm('Delete this batch?'))return;await sb.from('batches').delete().eq('id',id);load();}
+  return (<div className="grid" style={{gridTemplateColumns:'320px 1fr'}}>
+    <div className="card"><div className="eyebrow">{edit?'Edit batch':'New batch'}</div><div style={{marginTop:12}}>
+      <Field label="Batch code (e.g. DAP-26-A)"><input className="inp" value={f.code} onChange={e=>setF({...f,code:e.target.value})}/></Field>
+      <Field label="Specialization track"><input className="inp" value={f.track} onChange={e=>setF({...f,track:e.target.value})}/></Field>
+      <Field label="Start date"><input className="inp" type="date" value={f.start_date} onChange={e=>setF({...f,start_date:e.target.value})}/></Field>
+      <button className="btn btn-primary" onClick={save}>{edit?'Save changes':'Add batch'}</button>{edit&&<button className="btn" style={{marginLeft:8}} onClick={()=>{setEdit(null);setF({code:'',track:'',start_date:''});}}>Cancel</button>}</div></div>
+    <div className="card"><div className="eyebrow">Batches</div><table style={{marginTop:10}}><thead><tr><th>Code</th><th>Track</th><th>Start</th><th></th></tr></thead>
+      <tbody>{rows.map(b=>(<tr key={b.id}><td className="mono">{b.code}</td><td className="muted">{b.track||'—'}</td><td className="mono">{b.start_date||'—'}</td>
+        <td style={{textAlign:'right',whiteSpace:'nowrap'}}><button className="btn btn-sm" onClick={()=>{setEdit(b.id);setF({code:b.code,track:b.track||'',start_date:b.start_date||''});}}>Edit</button><button className="btn btn-sm btn-danger" style={{marginLeft:6}} onClick={()=>del(b.id)}>Delete</button></td></tr>))}
+      {!rows.length&&<tr><td colSpan="4" className="muted">No batches yet.</td></tr>}</tbody></table></div></div>);}
+
+function People({kind}){const isT=kind==='trainees';const blank=isT?{full_name:'',email:'',college:'',degree:'',batch_id:'',join_date:'',resume_url:''}:{full_name:'',email:'',batch_id:''};
+  const [rows,setRows]=useState([]),[batches,setBatches]=useState([]),[edit,setEdit]=useState(null),[f,setF]=useState(blank);
+  const load=()=>sb.from(kind).select('*').order('created_at',{ascending:false}).then(({data})=>setRows(data||[]));
+  useEffect(()=>{load();sb.from('batches').select('id,code').order('code').then(({data})=>setBatches(data||[]));},[kind]);
+  const bc=id=>{const b=batches.find(x=>x.id===id);return b?b.code:'—';};
+  async function save(){if(!f.full_name)return;const p={...f};if(p.batch_id==='')p.batch_id=null;['email','college','degree','join_date','resume_url'].forEach(k=>{if(p[k]==='')p[k]=null;});if(edit)await sb.from(kind).update(p).eq('id',edit);else await sb.from(kind).insert(p);setF(blank);setEdit(null);load();}
+  async function del(id){if(!confirm('Delete this record?'))return;await sb.from(kind).delete().eq('id',id);load();}
+  return (<div className="grid" style={{gridTemplateColumns:'340px 1fr'}}>
+    <div className="card"><div className="eyebrow">{edit?'Edit':'Add'} {isT?'trainee':'trainer'}</div><div style={{marginTop:12}}>
+      <Field label="Full name"><input className="inp" value={f.full_name} onChange={e=>setF({...f,full_name:e.target.value})}/></Field>
+      <Field label="Email"><input className="inp" value={f.email} onChange={e=>setF({...f,email:e.target.value})}/></Field>
+      {isT&&<Field label="College"><input className="inp" value={f.college} onChange={e=>setF({...f,college:e.target.value})}/></Field>}
+      {isT&&<Field label="Degree"><input className="inp" value={f.degree} onChange={e=>setF({...f,degree:e.target.value})}/></Field>}
+      <Field label="Batch"><select className="inp" value={f.batch_id} onChange={e=>setF({...f,batch_id:e.target.value})}><option value="">— none —</option>{batches.map(b=><option key={b.id} value={b.id}>{b.code}</option>)}</select></Field>
+      {isT&&<Field label="Join date"><input className="inp" type="date" value={f.join_date} onChange={e=>setF({...f,join_date:e.target.value})}/></Field>}
+      {isT&&<Field label="Resume link (paste a URL)"><input className="inp" value={f.resume_url} onChange={e=>setF({...f,resume_url:e.target.value})}/></Field>}
+      <button className="btn btn-primary" onClick={save}>{edit?'Save changes':'Add'}</button>{edit&&<button className="btn" style={{marginLeft:8}} onClick={()=>{setEdit(null);setF(blank);}}>Cancel</button>}</div></div>
+    <div className="card"><div className="eyebrow">{isT?'Trainees':'Trainers'}</div><table style={{marginTop:10}}><thead><tr><th>Name</th><th>Batch</th><th>{isT?'College':'Email'}</th><th>Portal link</th><th></th></tr></thead>
+      <tbody>{rows.map(p=>(<tr key={p.id}><td style={{fontWeight:500}}>{p.full_name}</td><td className="mono">{bc(p.batch_id)}</td><td className="muted">{isT?(p.college||'—'):(p.email||'—')}</td>
+        <td><CopyBtn text={portalLink(isT?'trainee':'trainer',p.access_token)} label="Copy link"/></td>
+        <td style={{textAlign:'right',whiteSpace:'nowrap'}}><button className="btn btn-sm" onClick={()=>{setEdit(p.id);setF({...blank,...p,batch_id:p.batch_id||''});}}>Edit</button><button className="btn btn-sm btn-danger" style={{marginLeft:6}} onClick={()=>del(p.id)}>Delete</button></td></tr>))}
+      {!rows.length&&<tr><td colSpan="5" className="muted">None yet.</td></tr>}</tbody></table></div></div>);}
+
+function DataEntry(){const [trainees,setTrainees]=useState([]),[tid,setTid]=useState(''),[tab,setTab]=useState('attendance'),[k,setK]=useState(0);
+  const [bill,setBill]=useState({go_live_date:'',billable_date:'',client_allocation:'',readiness_status:''}),[billMsg,setBillMsg]=useState('');
+  useEffect(()=>{sb.from('trainees').select('id,full_name').order('full_name').then(({data})=>setTrainees(data||[]));},[]);
+  useEffect(()=>{if(!tid)return;sb.from('billability').select('*').eq('trainee_id',tid).maybeSingle().then(({data})=>setBill(data?{go_live_date:data.go_live_date||'',billable_date:data.billable_date||'',client_allocation:data.client_allocation||'',readiness_status:data.readiness_status||''}:{go_live_date:'',billable_date:'',client_allocation:'',readiness_status:''}));},[tid]);
+  async function saveBill(){const p={trainee_id:tid};Object.keys(bill).forEach(key=>p[key]=bill[key]||null);const {error}=await sb.from('billability').upsert(p);setBillMsg(error?error.message:'Saved.');setTimeout(()=>setBillMsg(''),1500);}
+  const tabs=[...Object.keys(ENTRY),'billability'];
+  return (<div className="grid">
+    <div className="card"><Field label="Select trainee"><select className="inp" style={{maxWidth:360}} value={tid} onChange={e=>setTid(e.target.value)}><option value="">— choose —</option>{trainees.map(t=><option key={t.id} value={t.id}>{t.full_name}</option>)}</select></Field>
+      <div className="row" style={{flexWrap:'wrap',gap:6,marginTop:6}}>{tabs.map(x=><button key={x} className={"tab"+(tab===x?' active':'')} onClick={()=>setTab(x)}>{x==='billability'?'Billability':ENTRY[x].label}</button>)}</div></div>
+    {!tid?<div className="card muted">Choose a trainee to record entries.</div>:tab==='billability'?(
+      <div className="grid" style={{gridTemplateColumns:'340px 1fr'}}><div className="card"><div className="eyebrow">Billability</div><div style={{marginTop:12}}>
+        <Field label="Go-live date"><input className="inp" type="date" value={bill.go_live_date} onChange={e=>setBill({...bill,go_live_date:e.target.value})}/></Field>
+        <Field label="Billable date"><input className="inp" type="date" value={bill.billable_date} onChange={e=>setBill({...bill,billable_date:e.target.value})}/></Field>
+        <Field label="Client allocation"><input className="inp" value={bill.client_allocation} onChange={e=>setBill({...bill,client_allocation:e.target.value})}/></Field>
+        <Field label="Readiness status"><input className="inp" value={bill.readiness_status} onChange={e=>setBill({...bill,readiness_status:e.target.value})}/></Field>
+        <button className="btn btn-primary" onClick={saveBill}>Save billability</button>{billMsg&&<span className="muted" style={{marginLeft:10,fontSize:12}}>{billMsg}</span>}</div></div>
+        <div className="card muted">Billability is one record per trainee — saving updates it.</div></div>
+    ):(<div className="grid" style={{gridTemplateColumns:'340px 1fr'}}>
+        <div className="card"><div className="eyebrow">Add {ENTRY[tab].label.toLowerCase()}</div><div style={{marginTop:12}}><EntryForm cfg={ENTRY[tab]} traineeId={tid} onSaved={()=>setK(k+1)}/></div></div>
+        <div className="card"><div className="eyebrow">Recent {ENTRY[tab].label.toLowerCase()} entries</div><RecentEntries cfg={ENTRY[tab]} traineeId={tid} reloadKey={k}/></div></div>)}
+  </div>);}
+
+/* ===== ADMIN: ACCESS LINKS (generate Executive / Manager / Trainer / Trainee links) ===== */
+function AccessLinks(){const [links,setLinks]=useState([]),[trainees,setTrainees]=useState([]),[trainers,setTrainers]=useState([]),[batches,setBatches]=useState([]);
+  const [exLabel,setExLabel]=useState(''),[mgLabel,setMgLabel]=useState(''),[mgBatch,setMgBatch]=useState('');
+  const loadAll=()=>{sb.from('access_links').select('*').order('created_at',{ascending:false}).then(({data})=>setLinks(data||[]));
+    sb.from('trainees').select('id,full_name,access_token').order('full_name').then(({data})=>setTrainees(data||[]));
+    sb.from('trainers').select('id,full_name,access_token').order('full_name').then(({data})=>setTrainers(data||[]));
+    sb.from('batches').select('id,code').order('code').then(({data})=>setBatches(data||[]));};
+  useEffect(()=>{loadAll();},[]);
+  const bc=id=>{const b=batches.find(x=>x.id===id);return b?b.code:'all batches';};
+  async function mk(role,label,batch_id){await sb.from('access_links').insert({role,label:label||null,batch_id:batch_id||null});loadAll();}
+  async function del(id){await sb.from('access_links').delete().eq('id',id);loadAll();}
+  const exLinks=links.filter(l=>l.role==='executive'),mgLinks=links.filter(l=>l.role==='manager');
+  return (<div className="grid">
+    <div className="grid" style={{gridTemplateColumns:'1fr 1fr'}}>
+      <div className="card"><div className="eyebrow">Executive Management link</div><p className="muted" style={{fontSize:13,margin:'6px 0'}}>Org-wide, read-only dashboard.</p>
+        <Field label="Label (optional)"><input className="inp" value={exLabel} onChange={e=>setExLabel(e.target.value)} placeholder="e.g. CEO"/></Field>
+        <button className="btn btn-primary" onClick={()=>{mk('executive',exLabel);setExLabel('');}}>Generate executive link</button>
+        <div style={{marginTop:12}}>{exLinks.map(l=><div key={l.id} className="row" style={{justifyContent:'space-between',gap:8,padding:'7px 0',borderTop:'1px solid #efeee9'}}>
+          <span style={{fontSize:13}}>{l.label||'Executive'}</span><span className="row" style={{gap:6}}><CopyBtn text={portalLink('executive',l.token)} label="Copy link"/><button className="btn btn-sm btn-danger" onClick={()=>del(l.id)}>Remove</button></span></div>)}
+          {!exLinks.length&&<p className="muted" style={{fontSize:13}}>No executive links yet.</p>}</div></div>
+      <div className="card"><div className="eyebrow">Manager link</div><p className="muted" style={{fontSize:13,margin:'6px 0'}}>Read-only team view (pick a batch, or leave blank for all).</p>
+        <Field label="Label (optional)"><input className="inp" value={mgLabel} onChange={e=>setMgLabel(e.target.value)} placeholder="e.g. Priya - Search team"/></Field>
+        <Field label="Batch scope"><select className="inp" value={mgBatch} onChange={e=>setMgBatch(e.target.value)}><option value="">All batches</option>{batches.map(b=><option key={b.id} value={b.id}>{b.code}</option>)}</select></Field>
+        <button className="btn btn-primary" onClick={()=>{mk('manager',mgLabel,mgBatch);setMgLabel('');setMgBatch('');}}>Generate manager link</button>
+        <div style={{marginTop:12}}>{mgLinks.map(l=><div key={l.id} className="row" style={{justifyContent:'space-between',gap:8,padding:'7px 0',borderTop:'1px solid #efeee9'}}>
+          <span style={{fontSize:13}}>{l.label||'Manager'} <span className="muted mono">· {bc(l.batch_id)}</span></span><span className="row" style={{gap:6}}><CopyBtn text={portalLink('manager',l.token)} label="Copy link"/><button className="btn btn-sm btn-danger" onClick={()=>del(l.id)}>Remove</button></span></div>)}
+          {!mgLinks.length&&<p className="muted" style={{fontSize:13}}>No manager links yet.</p>}</div></div></div>
+    <div className="grid" style={{gridTemplateColumns:'1fr 1fr'}}>
+      <div className="card"><div className="eyebrow">Trainee links (view + update)</div><table style={{marginTop:10}}><tbody>
+        {trainees.map(t=><tr key={t.id}><td>{t.full_name}</td><td style={{textAlign:'right'}}><CopyBtn text={portalLink('trainee',t.access_token)} label="Copy link"/></td></tr>)}
+        {!trainees.length&&<tr><td className="muted">Add trainees first.</td></tr>}</tbody></table></div>
+      <div className="card"><div className="eyebrow">Trainer links (view + update)</div><table style={{marginTop:10}}><tbody>
+        {trainers.map(t=><tr key={t.id}><td>{t.full_name}</td><td style={{textAlign:'right'}}><CopyBtn text={portalLink('trainer',t.access_token)} label="Copy link"/></td></tr>)}
+        {!trainers.length&&<tr><td className="muted">Add trainers first.</td></tr>}</tbody></table></div></div>
+    <p className="muted" style={{fontSize:12}}>Each link is a private access link — anyone holding it gets that role's view (and, for trainers/trainees, the ability to update their fields). Share each link only with the right person.</p>
+  </div>);}
+
+function Setup(){return (<div className="grid">
+  <div className="card"><div className="eyebrow">Connection</div><p style={{marginTop:8}}>{CONFIGURED?<span className="pill pg"><span className="dot"/>Configured</span>:<span className="pill pr"><span className="dot"/>Not configured</span>}<span className="muted" style={{marginLeft:10,fontSize:13}}>{CONFIGURED?SUPABASE_URL:'Edit SUPABASE_URL and SUPABASE_ANON_KEY at the top of this file.'}</span></p></div>
+  <div className="card"><div className="row" style={{justifyContent:'space-between'}}><div className="eyebrow">Database schema (v2)</div><CopyBtn text={SCHEMA_SQL} label="Copy SQL"/></div>
+    <p className="muted" style={{fontSize:13,margin:'8px 0'}}>Re-run this once in Supabase → SQL Editor (safe to re-run). It adds the access_links table and the Executive/Manager functions.</p>
+    <div className="code">{SCHEMA_SQL}</div></div></div>);}
+
+/* ===== ADMIN shell + login ===== */
+function AdminApp({email}){const NAV=[['dashboard','Dashboard'],['batches','Batches'],['trainees','Trainees'],['trainers','Trainers'],['entry','Data Entry'],['links','Access Links'],['setup','Setup']];
+  const [view,setView]=useState('dashboard');const T={dashboard:'Overview',batches:'Batches',trainees:'Trainees',trainers:'Trainers',entry:'Data Entry',links:'Access Links',setup:'Setup'};
+  const [orgData,setOrgData]=useState(null);
+  async function loadOrg(){const [tr,ba,att,as,rr,bl]=await Promise.all([sb.from('trainees').select('id,full_name,college,batch_id'),sb.from('batches').select('id,code,track'),sb.from('attendance').select('trainee_id,status'),sb.from('assessments').select('trainee_id,score,max_score'),sb.from('readiness_ratings').select('trainee_id,rating,created_at').order('created_at',{ascending:false}),sb.from('billability').select('trainee_id,billable_date')]);
+    const grp=rows=>{const m={};(rows.data||[]).forEach(r=>{(m[r.trainee_id]=m[r.trainee_id]||[]).push(r);});return m;};const A=grp(att),S=grp(as),R=grp(rr),B=new Set((bl.data||[]).filter(x=>x.billable_date).map(x=>x.trainee_id));
+    setOrgData({batches:ba.data||[],trainees:(tr.data||[]).map(t=>({id:t.id,full_name:t.full_name,college:t.college,batch_id:t.batch_id,avg_score:pct(avgScorePct(S[t.id])),attendance_pct:pct(attendancePct(A[t.id])),latest_rating:(R[t.id]&&R[t.id][0])?R[t.id][0].rating:null,billable:B.has(t.id)}))});}
+  useEffect(()=>{if(view==='dashboard')loadOrg();},[view]);
+  return (<div style={{display:'flex',minHeight:'100vh'}}>
+    <aside style={{width:230,background:'#0e151e',flexShrink:0}}>
+      <div style={{padding:'18px 18px 6px'}}><div className="row" style={{gap:10}}><div style={{width:34,height:34,borderRadius:9,background:'#2563eb',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700}}>D</div><div><div style={{color:'#fff',fontWeight:600,fontSize:14}}>DAP Platform</div><div className="eyebrow" style={{color:'#7e8794'}}>Admin · L&D</div></div></div></div>
+      <div style={{padding:'10px 12px'}}>{NAV.map(([k,l])=><button key={k} className={"navbtn"+(view===k?' active':'')} onClick={()=>setView(k)}>{l}</button>)}</div></aside>
+    <main style={{flex:1,minWidth:0}}>
+      <header className="row" style={{justifyContent:'space-between',padding:'16px 24px',borderBottom:'1px solid #e9e8e2'}}>
+        <div><div className="eyebrow">L&D Admin</div><h1 style={{margin:0,fontSize:18}}>{T[view]}</h1></div>
+        <div className="row" style={{gap:12}}><span className="muted" style={{fontSize:13}}>{email}</span><button className="btn btn-sm" onClick={async()=>{await sb.auth.signOut();}}>Sign out</button></div></header>
+      <div style={{padding:24}}>
+        {view==='dashboard'&&(orgData?<OrgDashboard data={orgData}/>:<div className="card muted">Loading…</div>)}
+        {view==='batches'&&<Batches/>}{view==='trainees'&&<People kind="trainees"/>}{view==='trainers'&&<People kind="trainers"/>}
+        {view==='entry'&&<DataEntry/>}{view==='links'&&<AccessLinks/>}{view==='setup'&&<Setup/>}</div></main></div>);}
+
+function Login(){const [email,setEmail]=useState(''),[sent,setSent]=useState(false),[err,setErr]=useState(''),[busy,setBusy]=useState(false),[showSetup,setShowSetup]=useState(false);
+  async function send(){setBusy(true);setErr('');const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:BASE}});setBusy(false);if(error)setErr(error.message);else setSent(true);}
+  return (<div style={{minHeight:'100vh',display:'flex',alignItems:'center',justifyContent:'center',padding:16,flexDirection:'column',gap:14}}>
+    <div className="card" style={{width:360}}><div className="row" style={{gap:10,marginBottom:16}}><div style={{width:34,height:34,borderRadius:9,background:'#2563eb',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700}}>D</div><div><div style={{fontWeight:600,fontSize:14}}>DAP Platform</div><div className="eyebrow">Workforce Readiness</div></div></div>
+      {sent?<p style={{fontSize:14}}>Check your inbox — a sign-in link is on its way to <b>{email}</b>.</p>:(<><Field label="Admin email"><input className="inp" type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></Field>
+        <button className="btn btn-primary" style={{width:'100%'}} disabled={busy||!email} onClick={send}>{busy?'Sending…':'Email me a sign-in link'}</button>{err&&<p style={{color:'#e23d3d',fontSize:12,marginTop:10}}>{err}</p>}</>)}</div>
+    <button className="btn btn-sm" onClick={()=>setShowSetup(!showSetup)}>{showSetup?'Hide':'View'} database setup (SQL)</button>
+    {showSetup&&<div style={{width:'min(760px,92vw)'}}><Setup/></div>}</div>);}
+
+/* ===== read-only portal frame + portals ===== */
+function PortalFrame({title,sub,children}){return (<div style={{minHeight:'100vh'}}>
+  <header className="row" style={{justifyContent:'space-between',padding:'16px 24px',borderBottom:'1px solid #e9e8e2'}}>
+    <div className="row" style={{gap:10}}><div style={{width:32,height:32,borderRadius:9,background:'#2563eb',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700}}>D</div><div><div className="eyebrow">{sub}</div><h1 style={{margin:0,fontSize:18}}>{title}</h1></div></div>
+    <span className="pill pm">Read-only</span></header>
+  <div style={{padding:24,maxWidth:1100,margin:'0 auto'}}>{children}</div></div>);}
+
+function ExecutivePortal({token}){const [data,setData]=useState(null),[err,setErr]=useState('');
+  useEffect(()=>{(async()=>{const {data,error}=await sb.rpc('executive_dashboard',{p_token:token});if(error){setErr('This link is invalid or expired.');return;}setData(data);})();},[token]);
+  if(err)return <Splash text={err}/>;if(!data)return <Splash text="Loading…"/>;
+  return <PortalFrame title="Executive Overview" sub="Leadership"><OrgDashboard data={data}/></PortalFrame>;}
+function ManagerPortal({token}){const [data,setData]=useState(null),[err,setErr]=useState('');
+  useEffect(()=>{(async()=>{const {data,error}=await sb.rpc('manager_dashboard',{p_token:token});if(error){setErr('This link is invalid or expired.');return;}setData(data);})();},[token]);
+  if(err)return <Splash text={err}/>;if(!data)return <Splash text="Loading…"/>;
+  return <PortalFrame title={"Team Readiness"+(data.scope?" · "+data.scope:"")} sub="Manager"><ManagerDashboard data={data}/></PortalFrame>;}
+function TrainerPortal({token}){const [info,setInfo]=useState(null),[err,setErr]=useState(''),[k,setK]=useState(0);
+  useEffect(()=>{(async()=>{const {data,error}=await sb.rpc('trainer_portal',{p_token:token});if(error||!data||!data.trainer){setErr('This link is invalid or expired.');return;}setInfo(data);})();},[token,k]);
+  if(err)return <Splash text={err}/>;if(!info)return <Splash text="Loading…"/>;
+  return (<div style={{minHeight:'100vh'}}><header className="row" style={{justifyContent:'space-between',padding:'16px 24px',borderBottom:'1px solid #e9e8e2'}}>
+    <div className="row" style={{gap:10}}><div style={{width:32,height:32,borderRadius:9,background:'#2563eb',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700}}>D</div><div><div className="eyebrow">Trainer</div><h1 style={{margin:0,fontSize:18}}>{info.trainer.full_name}</h1></div></div></header>
+    <div style={{padding:24,maxWidth:1100,margin:'0 auto'}}><TrainerWorkspace token={token} info={info} reload={()=>setK(k+1)}/></div></div>);}
+function TraineePortal({token}){const [d,setD]=useState(null),[err,setErr]=useState(''),[k,setK]=useState(0);
+  useEffect(()=>{(async()=>{const {data,error}=await sb.rpc('trainee_portal',{p_token:token});if(error||!data||!data.trainee){setErr('This link is invalid or expired.');return;}setD(data);})();},[token,k]);
+  if(err)return <Splash text={err}/>;if(!d)return <Splash text="Loading…"/>;
+  return (<div style={{minHeight:'100vh'}}><header className="row" style={{justifyContent:'space-between',padding:'16px 24px',borderBottom:'1px solid #e9e8e2'}}>
+    <div className="row" style={{gap:10}}><div style={{width:32,height:32,borderRadius:9,background:'#2563eb',display:'flex',alignItems:'center',justifyContent:'center',color:'#fff',fontWeight:700}}>D</div><div><div className="eyebrow">My Apprenticeship</div><h1 style={{margin:0,fontSize:18}}>{d.trainee.full_name}</h1></div></div><span className="pill pm">{d.trainee.college||'Trainee'}</span></header>
+    <div style={{padding:24,maxWidth:980,margin:'0 auto'}}><TraineePortalView token={token} d={d} reload={()=>setK(k+1)}/></div></div>);}
+
+/* ===== root router ===== */
+function ConfigNeeded(){return (<div style={{maxWidth:780,margin:'0 auto',padding:'40px 16px'}}><h1 style={{fontSize:20}}>One quick setup step</h1>
+  <p className="muted">Set <span className="mono">SUPABASE_URL</span> and <span className="mono">SUPABASE_ANON_KEY</span> at the top of this file (copy them from your previous working file), then run the SQL below once in Supabase.</p><Setup/></div>);}
+function AdminGate(){const [session,setSession]=useState(undefined);
+  useEffect(()=>{sb.auth.getSession().then(({data})=>setSession(data.session));const {data:sub}=sb.auth.onAuthStateChange((_e,s)=>setSession(s));return ()=>sub.subscription.unsubscribe();},[]);
+  if(session===undefined)return <Splash text="Loading…"/>;if(!session)return <Login/>;return <AdminApp email={session.user.email}/>;}
+function App(){const params=new URLSearchParams(location.search);const portal=params.get('portal'),token=params.get('token');
+  if(!CONFIGURED)return <ConfigNeeded/>;
+  if(portal==='executive'&&token)return <ExecutivePortal token={token}/>;
+  if(portal==='manager'&&token)return <ManagerPortal token={token}/>;
+  if(portal==='trainer'&&token)return <TrainerPortal token={token}/>;
+  if(portal==='trainee'&&token)return <TraineePortal token={token}/>;
+  return <AdminGate/>;}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
